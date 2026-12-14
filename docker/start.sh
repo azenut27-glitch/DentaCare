@@ -38,6 +38,9 @@ if [ -z "${APP_KEY:-}" ]; then
     export APP_KEY
 fi
 
+# Drop any config cached by a previous deploy so env changes always apply.
+php artisan config:clear >/dev/null 2>&1 || true
+
 # Run migrations on every boot; this is a no-op when the schema is up to date.
 php artisan migrate --force --no-interaction \
     || echo "WARNING: Migration failed. Check the DB_* environment variables."

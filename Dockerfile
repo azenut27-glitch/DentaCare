@@ -33,7 +33,7 @@ RUN composer install \
 
 COPY . .
 RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views \
-    && composer dump-autoload --no-dev --optimize --no-interaction
+    && composer dump-autoload --no-dev --optimize --no-interaction --no-scripts
 
 # ---------------------------------------------------------------------------
 # 3) Runtime image (Apache + PHP)
@@ -72,6 +72,7 @@ RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-availabl
     && sed -ri 's!AllowOverride None!AllowOverride All!' /etc/apache2/apache2.conf \
     && chmod +x /usr/local/bin/start.sh \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 80
