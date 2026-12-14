@@ -174,6 +174,77 @@
             min-height: 100px;
         }
 
+        .service-preview-banner {
+            display: none;
+            margin-top: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #fffdf7;
+            border: 1px solid #eee4c9;
+            font-size: 12px;
+            color: #244C3B;
+        }
+
+        .service-preview-banner.is-visible {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .service-price-pill {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .dentist-schedule-banner {
+            display: none;
+            margin-top: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #fbf8ef;
+            border: 1px solid #e4dfd2;
+            font-size: 12px;
+            color: #244C3B;
+            line-height: 1.6;
+        }
+
+        .dentist-schedule-banner.is-visible {
+            display: block;
+        }
+
+        .dc-slot-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .dc-slot-chip {
+            display: inline-block;
+            background: #FFF9E9;
+            color: #17382B;
+            border: 1px solid #F7C447;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .dc-slot-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+        }
+
         /* Visual dentist cards: highlight matching service, disable non-matching choices */
         .dentist-guide-box {
             margin-top: 10px;
@@ -248,6 +319,15 @@
             margin-top: 2px;
         }
 
+        .dentist-card-schedule {
+            font-size: 11px;
+            color: #244C3B;
+            font-weight: 500;
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px dashed #e4dfd2;
+        }
+
         .dc-btn {
             display: inline-flex;
             align-items: center;
@@ -285,6 +365,24 @@
             flex-shrink: 0;
         }
 
+        .dc-cancel-btn {
+            background: #fff4f2;
+            color: #b83e3e;
+            border: 1px solid #f4d8d3;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.2s ease;
+        }
+
+        .dc-cancel-btn:hover {
+            background: #fee2e2;
+        }
+
         .dc-alert {
             padding: 13px 16px;
             border-radius: 10px;
@@ -314,7 +412,7 @@
 
         .appointments-table {
             width: 100%;
-            min-width: 780px;
+            min-width: 860px;
             border-collapse: collapse;
             text-align: left;
             font-family: 'Poppins', sans-serif;
@@ -470,6 +568,55 @@
         }
     </style>
 
+    @php
+        $servicesCollection = $services ?? collect();
+        $dentistsCollection = $dentists ?? collect();
+
+        $serviceMetaMap = $servicesCollection->mapWithKeys(function ($srv) {
+            return [
+                $srv->name => [
+                    'id' => (int) $srv->id,
+                    'price' => isset($srv->price) ? '₱' . number_format((float) $srv->price, 2) : null,
+                    'description' => $srv->description ?? '',
+                ],
+            ];
+        })->all();
+
+        $serviceIdToName = $servicesCollection->pluck('name', 'id')->all();
+
+        $dentistCoveredServiceNamesMap = [];
+        foreach ($dentistsCollection as $doc) {
+            $ids = method_exists($doc, 'coveredServiceIds')
+                ? $doc->coveredServiceIds()
+                : (
+                    method_exists($doc, 'services') && $doc->relationLoaded('services') && $doc->services->isNotEmpty()
+                        ? $doc->services->pluck('id')->map(fn ($id) => (int) $id)->unique()->values()->all()
+                        : collect($doc->allowed_service_ids ?? [])
+                            ->when(!empty($doc->service_id), fn ($c) => $c->push((int) $doc->service_id))
+                            ->map(fn ($id) => (int) $id)
+                            ->filter(fn ($id) => $id > 0)
+                            ->unique()
+                            ->values()
+                            ->all()
+                );
+
+            $names = collect($ids)
+                ->map(fn ($id) => $serviceIdToName[$id] ?? null)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if (empty($names) && method_exists($doc, 'services') && $doc->relationLoaded('services')) {
+                $names = $doc->services->pluck('name')->filter()->unique()->values()->all();
+            }
+
+            $dentistCoveredServiceNamesMap[$doc->name] = $names;
+        }
+
+        $dentistLookupMap = !empty($serviceDentistMap ?? []) ? $serviceDentistMap : [];
+    @endphp
+
     <div class="appointments-page">
 
         <!-- Page Header -->
@@ -486,7 +633,7 @@
             <div class="post-booking-notif" role="status" aria-live="polite">
                 <span class="post-booking-notif-title">Booking Status Update</span>
                 <div>
-                    Appointment submitted! Your booking status is now <strong>PENDING</strong>, wait for the further notice and approval, thank you.
+                    {{ session('success') }}
                 </div>
             </div>
         @endif
@@ -520,7 +667,10 @@
                     </div>
                 </div>
 
-                <form action="{{ route('appointments.store') }}" method="POST" id="clientAppointmentForm">
+                <form action="{{ route('appointments.store') }}"
+                      method="POST"
+                      id="clientAppointmentForm"
+                      onsubmit="return confirm('Are you sure you want to submit this appointment?');">
                     @csrf
 
                     <div class="form-grid">
@@ -541,7 +691,7 @@
                                     Select a service
                                 </option>
 
-                                @foreach ($services ?? collect() as $service)
+                                @foreach ($servicesCollection as $service)
                                     <option value="{{ $service->name }}"
                                         {{ old('service') == $service->name ? 'selected' : '' }}>
                                         {{ $service->name }}
@@ -551,6 +701,11 @@
                                     </option>
                                 @endforeach
                             </select>
+
+                            <div id="servicePreviewBanner" class="service-preview-banner">
+                                <span id="servicePreviewDesc" style="color: #68736c;"></span>
+                                <span id="servicePreviewPrice" class="service-price-pill"></span>
+                            </div>
                         </div>
 
                         <!-- Dentist (dynamic options mula sa `$dentists` na naka-set sa Admin) -->
@@ -569,33 +724,79 @@
                                     Select a dentist
                                 </option>
 
-                                @foreach ($dentists ?? collect() as $dentist)
+                                @foreach ($dentistsCollection as $dentist)
+                                    @php
+                                        $daysLabel = $dentist->available_days ?? 'By appointment';
+                                        $timeLabel = $dentist->available_time ?? 'By appointment';
+                                        $allowedSvcNames = $dentistCoveredServiceNamesMap[$dentist->name] ?? [];
+                                    @endphp
                                     <option value="{{ $dentist->name }}"
                                         data-specialization="{{ strtolower($dentist->specialization ?? '') }}"
+                                        data-allowed-services="{{ strtolower(implode('||', $allowedSvcNames)) }}"
+                                        data-days="{{ $daysLabel }}"
+                                        data-time="{{ $timeLabel }}"
                                         {{ old('dentist') == $dentist->name ? 'selected' : '' }}>
                                         {{ $dentist->name }}
                                         @if (!empty($dentist->specialization))
                                             — {{ $dentist->specialization }}
                                         @endif
+                                        ({{ $daysLabel }} | {{ $timeLabel }})
                                     </option>
                                 @endforeach
                             </select>
+
+                            <div id="dentistScheduleBanner" class="dentist-schedule-banner">
+                                <div><strong>Available Days:</strong> <span id="dentistScheduleDays">—</span></div>
+                                <div>
+                                    <strong>Available Time Slots:</strong>
+                                    <span id="dentistScheduleTime">—</span>
+                                    <div id="dentistSlotChips" class="dc-slot-pills"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Visual Dentist Cards (dynamic options mula sa `$dentists` na naka-set sa Admin) -->
                         <div class="form-group full-width">
                             <div class="dentist-guide-box">
                                 <div class="dentist-guide-hint">
-                                    Select a service first. Only dentists assigned to that service field can be chosen.
+                                    Select a service first. Only dentists assigned to that service field can be chosen, with their available days and time slots shown below.
                                 </div>
                                 <div class="dentist-cards-grid" id="dentistCardsGrid">
-                                    @forelse ($dentists ?? collect() as $dentist)
+                                    @forelse ($dentistsCollection as $dentist)
+                                        @php
+                                            $daysLabel = $dentist->available_days ?? 'By appointment';
+                                            $timeLabel = $dentist->available_time ?? 'By appointment';
+                                            $allowedSvcNames = $dentistCoveredServiceNamesMap[$dentist->name] ?? [];
+                                            $dutySlots = collect(preg_split('/\s*\|\s*|\r\n|\r|\n/', (string) ($dentist->available_time ?? '')))
+                                                ->map(fn ($slot) => trim((string) $slot))
+                                                ->filter(fn ($slot) => $slot !== '')
+                                                ->values()
+                                                ->all();
+                                        @endphp
                                         <div class="dentist-option-card"
                                              data-dentist="{{ $dentist->name }}"
-                                             data-specialization="{{ strtolower($dentist->specialization ?? '') }}">
+                                             data-specialization="{{ strtolower($dentist->specialization ?? '') }}"
+                                             data-allowed-services="{{ strtolower(implode('||', $allowedSvcNames)) }}"
+                                             data-days="{{ $daysLabel }}"
+                                             data-time="{{ $timeLabel }}">
                                             <span class="dentist-rec-pill">Available for Service</span>
                                             <div class="dentist-card-name">{{ $dentist->name }}</div>
-                                            <div class="dentist-card-field">{{ $dentist->specialization ?? 'General Dentistry' }}</div>
+                                            <div class="dentist-card-field">{{ $dentist->specialization ?? 'General Dentist' }}</div>
+                                            @if (!empty($allowedSvcNames))
+                                                <div class="dentist-card-field">Services: {{ implode(', ', $allowedSvcNames) }}</div>
+                                            @endif
+                                            <div class="dentist-card-schedule">
+                                                <div>Days: {{ $daysLabel }}</div>
+                                                @if (!empty($dutySlots))
+                                                    <div class="dc-slot-pills">
+                                                        @foreach ($dutySlots as $slot)
+                                                            <span class="dc-slot-chip">{{ $slot }}</span>
+                                                        @endforeach
+                                                    </div>
+                                                @else
+                                                    <div>Time: {{ $timeLabel }}</div>
+                                                @endif
+                                            </div>
                                         </div>
                                     @empty
                                         <div class="dentist-card-field">No dentists available yet.</div>
@@ -724,11 +925,24 @@
                                     <th>Mode of Payment</th>
                                     <th>Status</th>
                                     <th>Notes</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
                             <tbody>
                                 @foreach ($appointments as $appointment)
+                                    @php
+                                        $status = $appointment->status ?? 'Pending';
+                                        $statusLower = strtolower(trim((string) $status));
+                                        $canRequestCancel = !in_array($statusLower, [
+                                            'cancelled',
+                                            'canceled',
+                                            'cancel requested',
+                                            'cancellation requested',
+                                            'done',
+                                            'archived',
+                                        ], true);
+                                    @endphp
                                     <tr>
                                         <td class="service-name">
                                             {{ $appointment->service }}
@@ -755,10 +969,6 @@
                                         </td>
 
                                         <td>
-                                            @php
-                                                $status = $appointment->status ?? 'Pending';
-                                            @endphp
-
                                             @if (strtolower($status) === 'confirmed' || strtolower($status) === 'approved')
                                                 <span class="dc-badge dc-badge-confirmed">
                                                     {{ $status }}
@@ -776,6 +986,22 @@
 
                                         <td>
                                             {{ $appointment->notes ?: '—' }}
+                                        </td>
+
+                                        <td>
+                                            @if ($canRequestCancel)
+                                                <form method="POST"
+                                                      action="{{ route('appointments.request-cancel', $appointment->id) }}"
+                                                      onsubmit="return confirm('Are you sure you want to request cancellation for this appointment?');">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="dc-cancel-btn">
+                                                        Request Cancellation
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <span style="color: #858b85; font-size: 12px;">—</span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -811,6 +1037,9 @@
 
     <script>
         (function () {
+            const serviceMetaMap = @json($serviceMetaMap);
+            const serviceDentistMap = @json($dentistLookupMap);
+
             const serviceSelect = document.getElementById('service');
             const dentistSelect = document.getElementById('dentist');
             const appointmentDate = document.getElementById('appointment_date');
@@ -818,16 +1047,108 @@
             const paymentMethod = document.getElementById('payment_method');
             const dentistCards = document.querySelectorAll('#dentistCardsGrid .dentist-option-card');
 
+            const previewBanner = document.getElementById('servicePreviewBanner');
+            const previewDesc = document.getElementById('servicePreviewDesc');
+            const previewPrice = document.getElementById('servicePreviewPrice');
+
+            const scheduleBanner = document.getElementById('dentistScheduleBanner');
+            const scheduleDays = document.getElementById('dentistScheduleDays');
+            const scheduleTime = document.getElementById('dentistScheduleTime');
+            const scheduleSlotChips = document.getElementById('dentistSlotChips');
+
             const progressFill = document.getElementById('bookingProgressFill');
             const stepLabel = document.getElementById('bookingStepLabel');
             const percentLabel = document.getElementById('bookingProgressPercent');
 
-            function isDentistAllowedForService(selectedService, specAttr) {
+            function parseTimeTo24h(slotText) {
+                const match = String(slotText || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+                if (!match) return null;
+                let hours = parseInt(match[1], 10);
+                const mins = match[2];
+                const meridiem = (match[3] || '').toUpperCase();
+
+                if (meridiem === 'PM' && hours < 12) hours += 12;
+                if (meridiem === 'AM' && hours === 12) hours = 0;
+                if (hours < 0 || hours > 23) return null;
+
+                return `${String(hours).padStart(2, '0')}:${mins}`;
+            }
+
+            function renderSlotChips(rawTime) {
+                if (!scheduleSlotChips) return;
+                scheduleSlotChips.innerHTML = '';
+
+                const parts = String(rawTime || '')
+                    .split(/\s*\|\s*|\r\n|\r|\n/)
+                    .map(s => s.trim())
+                    .filter(Boolean);
+
+                parts.forEach(slot => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'dc-slot-chip';
+                    chip.textContent = slot;
+                    chip.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        const parsed = parseTimeTo24h(slot);
+                        if (parsed && appointmentTime) {
+                            appointmentTime.value = parsed;
+                            appointmentTime.dispatchEvent(new Event('change'));
+                        }
+                    });
+                    scheduleSlotChips.appendChild(chip);
+                });
+            }
+
+            function updateServicePreview(selectedService) {
+                if (!selectedService || !serviceMetaMap[selectedService]) {
+                    previewBanner.classList.remove('is-visible');
+                    previewDesc.textContent = '';
+                    previewPrice.textContent = '';
+                    return;
+                }
+
+                const meta = serviceMetaMap[selectedService];
+                previewDesc.textContent = meta.description || 'Selected dental treatment';
+                previewPrice.textContent = meta.price ? `Rate: ${meta.price}` : '';
+                previewBanner.classList.add('is-visible');
+            }
+
+            function updateDentistSchedulePreview() {
+                const selectedOption = dentistSelect.options[dentistSelect.selectedIndex];
+                if (!selectedOption || !selectedOption.value || selectedOption.disabled) {
+                    scheduleBanner.classList.remove('is-visible');
+                    scheduleDays.textContent = '—';
+                    scheduleTime.textContent = '—';
+                    if (scheduleSlotChips) scheduleSlotChips.innerHTML = '';
+                    return;
+                }
+
+                const rawTime = selectedOption.getAttribute('data-time') || 'By appointment';
+                scheduleDays.textContent = selectedOption.getAttribute('data-days') || 'By appointment';
+                scheduleTime.textContent = rawTime;
+                renderSlotChips(rawTime);
+                scheduleBanner.classList.add('is-visible');
+            }
+
+            function isDentistAllowedForService(selectedService, specAttr, docName, allowedServicesAttr) {
                 if (!selectedService) return false;
 
-                const s = selectedService.trim().toLowerCase();
-                const sp = (specAttr || '').trim().toLowerCase();
+                if (serviceDentistMap && Array.isArray(serviceDentistMap[selectedService])) {
+                    return serviceDentistMap[selectedService].some(item => item.name === docName);
+                }
 
+                const s = selectedService.trim().toLowerCase();
+                const allowedList = (allowedServicesAttr || '')
+                    .split('||')
+                    .map(x => x.trim().toLowerCase())
+                    .filter(Boolean);
+
+                if (allowedList.length > 0) {
+                    return allowedList.includes(s);
+                }
+
+                const sp = (specAttr || '').trim().toLowerCase();
                 if (!sp) return true;
                 if (sp.includes(s) || s.includes(sp)) return true;
 
@@ -852,10 +1173,16 @@
 
             function syncDentistChoices() {
                 const selectedService = serviceSelect.value;
+                updateServicePreview(selectedService);
 
                 Array.from(dentistSelect.options).forEach(opt => {
                     if (!opt.value) return;
-                    const allowed = isDentistAllowedForService(selectedService, opt.getAttribute('data-specialization'));
+                    const allowed = isDentistAllowedForService(
+                        selectedService,
+                        opt.getAttribute('data-specialization'),
+                        opt.value,
+                        opt.getAttribute('data-allowed-services')
+                    );
                     opt.disabled = !allowed;
                 });
 
@@ -868,7 +1195,12 @@
 
                 dentistCards.forEach(card => {
                     const docName = card.getAttribute('data-dentist');
-                    const allowed = isDentistAllowedForService(selectedService, card.getAttribute('data-specialization'));
+                    const allowed = isDentistAllowedForService(
+                        selectedService,
+                        card.getAttribute('data-specialization'),
+                        docName,
+                        card.getAttribute('data-allowed-services')
+                    );
 
                     card.classList.remove('is-matched', 'is-disabled-choice', 'is-selected');
                     card.setAttribute('aria-disabled', allowed ? 'false' : 'true');
@@ -887,6 +1219,8 @@
                         card.classList.add('is-disabled-choice');
                     }
                 });
+
+                updateDentistSchedulePreview();
             }
 
             function syncProgressBar() {
@@ -911,13 +1245,16 @@
 
             dentistCards.forEach(card => {
                 card.addEventListener('click', function () {
+                    const docName = card.getAttribute('data-dentist');
                     const allowed = isDentistAllowedForService(
                         serviceSelect.value,
-                        card.getAttribute('data-specialization')
+                        card.getAttribute('data-specialization'),
+                        docName,
+                        card.getAttribute('data-allowed-services')
                     );
                     if (!allowed) return;
 
-                    dentistSelect.value = card.getAttribute('data-dentist');
+                    dentistSelect.value = docName;
                     syncDentistChoices();
                     syncProgressBar();
                 });

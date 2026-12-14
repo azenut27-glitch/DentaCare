@@ -46,6 +46,7 @@
             min-height: 100vh;
             background: var(--background);
             color: var(--text);
+            overflow-x: clip;
             -webkit-font-smoothing: antialiased;
         }
 
@@ -306,7 +307,9 @@
             display: flex;
             flex-direction: column;
             min-height: 100vh;
+            min-width: 0;
             margin-left: var(--sidebar-width);
+            overflow-x: clip;
         }
 
         /* TOP HEADER */
@@ -318,6 +321,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
             min-height: 76px;
             padding: 12px 42px;
             background: rgba(255, 255, 255, 0.97);
@@ -329,6 +333,7 @@
             display: flex;
             flex-direction: column;
             gap: 3px;
+            min-width: 0;
         }
 
         .header-brand h2 {
@@ -347,10 +352,13 @@
             display: flex;
             align-items: center;
             gap: 12px;
+            min-width: 0;
+            flex-shrink: 0;
         }
 
         .header-greeting {
             text-align: right;
+            min-width: 0;
         }
 
         .header-greeting strong {
@@ -358,6 +366,7 @@
             color: var(--text);
             font-size: 12px;
             font-weight: 750;
+            overflow-wrap: anywhere;
         }
 
         .header-greeting span {
@@ -474,6 +483,7 @@
         main {
             flex: 1;
             width: 100%;
+            min-width: 0;
             padding: 36px 42px 45px;
         }
 
@@ -499,7 +509,7 @@
 
         .card-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 22px;
         }
 
@@ -510,6 +520,7 @@
             border-radius: 18px;
             box-shadow: 0 4px 15px rgba(30, 41, 59, 0.025);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
+            min-width: 0;
         }
 
         .content-card:hover {
@@ -607,6 +618,7 @@
         .form-control {
             display: block;
             width: 100%;
+            max-width: 100%;
             padding: 12px 14px;
             color: var(--text);
             background: var(--white);
@@ -719,7 +731,7 @@
 
             .top-navbar {
                 min-height: 68px;
-                padding: 10px 18px;
+                padding: 10px 16px;
             }
 
             .header-brand h2 {
@@ -735,7 +747,7 @@
             }
 
             main {
-                padding: 25px 17px;
+                padding: 22px 14px;
             }
 
             .card-grid {
@@ -744,7 +756,7 @@
             }
 
             .content-card {
-                padding: 21px;
+                padding: 20px 16px;
             }
 
             .dropdown-menu {
@@ -931,6 +943,9 @@
                         <strong>Hello, {{ Auth::user()->name }}</strong>
                         <span>Welcome back!</span>
                     </div>
+
+                    <!-- CLIENT NOTIFICATION BELL -->
+                    <x-client-notification-bell />
 
                     <!-- PROFILE DROPDOWN -->
                     <div class="dropdown-container"

@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Admin\ClinicOperationsController;
+use App\Http\Controllers\ClientNotificationController;
 use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\Dentist;
@@ -78,9 +80,37 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return view('dentists', compact('dentists'));
     })->name('dentists');
 
-    // Appointments Routes: Pag-view (index) at pag-book (store) ng appointments
-    Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+    // Appointments Routes: Pag-view (index), pag-book (store), at pag-request ng cancellation
+    Route::get('/appointments', function () {
+        $services = Service::where('is_active', true)->orderBy('name')->get();
+        $dentists = Dentist::where('is_active', true)->orderBy('name')->get();
+
+        $appointments = Appointment::where('user_id', auth()->id())
+            ->whereNull('archived_at')
+            ->latest()
+            ->get();
+
+        return view('appointments.index', compact(
+            'services',
+            'dentists',
+            'appointments'
+        ));
+    })->name('appointments.index');
+
     Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+
+    Route::patch('/appointments/{appointment}/request-cancel', [AppointmentController::class, 'requestCancel'])
+        ->name('appointments.request-cancel');
+
+    // Client Notification Bell Routes: Mark single/all as read & reply/email to admin
+    Route::patch('/notifications/{notification}/read', [ClientNotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
+
+    Route::patch('/notifications/read-all', [ClientNotificationController::class, 'markAllAsRead'])
+        ->name('notifications.read-all');
+
+    Route::post('/notifications/reply-admin', [ClientNotificationController::class, 'replyToAdmin'])
+        ->name('notifications.reply-admin');
 
     // About Us page tungkol sa DentaCare clinic
     Route::get('/about', function () {
@@ -113,6 +143,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Nagre-restore / nag-a-activate ng naka-archive na dental service (Admin lang)
     Route::patch('/services/{service}/restore', [AdminController::class, 'restoreService'])->name('services.restore');
 
+    // Nagre-remove / nagde-delete nang tuluyan ng dental service (Admin lang)
+    Route::delete('/services/{service}', [AdminController::class, 'destroyService'])->name('services.destroy');
+
     // Nagdadagdag ng bagong dentist/doctor sa database (Admin lang)
     Route::post('/dentists', [AdminController::class, 'storeDentist'])->name('dentists.store');
 
@@ -124,6 +157,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Nagre-restore / nag-a-activate ng naka-archive na dentist/doctor (Admin lang)
     Route::patch('/dentists/{dentist}/restore', [AdminController::class, 'restoreDentist'])->name('dentists.restore');
+
+    // Nagre-remove / nagde-delete nang tuluyan ng dentist/doctor (Admin lang)
+    Route::delete('/dentists/{dentist}', [AdminController::class, 'destroyDentist'])->name('dentists.destroy');
 
     // Nag-a-approve ng appointment at nagpapadala ng confirmation email sa client
     Route::patch('/appointments/{appointment}/approve', [AdminController::class, 'approveAppointment'])->name('appointments.approve');
@@ -140,8 +176,19 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Ibabalik mula Archive ang appointment kung kailangan (Admin lang)
     Route::patch('/appointments/{appointment}/unarchive', [AdminController::class, 'unarchiveAppointment'])->name('appointments.unarchive');
 
+    // Clinic Operations: Patient Discounts, Follow-Up Sessions, at 1-2 Day Reminders
+    Route::post('/discounts', [ClinicOperationsController::class, 'storeDiscount'])->name('discounts.store');
+    Route::post('/follow-ups', [ClinicOperationsController::class, 'storeFollowUp'])->name('followups.store');
+    Route::patch('/follow-ups/{followUp}/done', [ClinicOperationsController::class, 'markFollowUpDone'])->name('followups.done');
+    Route::post('/reminders/run', [ClinicOperationsController::class, 'sendDueReminders'])->name('reminders.run');
+
     // Nagpapadala ng custom email message mula sa admin papunta sa client
     Route::post('/emails/send', [AdminController::class, 'sendEmail'])->name('emails.send');
+
+    // Inbox ng mga email/mensahe na natanggap mula sa client (walang bagong DB table)
+    Route::get('/emails', [AdminController::class, 'receivedEmails'])->name('emails.index');
+    Route::patch('/emails/{id}/read', [AdminController::class, 'markReceivedEmailRead'])->name('emails.read');
+    Route::delete('/emails/{id}', [AdminController::class, 'deleteReceivedEmail'])->name('emails.destroy');
 
     // Admin Profile Routes: Nakahiwalay sa client profile view at gumagamit ng `layouts.admin`
     Route::get('/profile', [AdminController::class, 'editProfile'])->name('profile.edit');

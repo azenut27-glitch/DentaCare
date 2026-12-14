@@ -1,400 +1,216 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-
-    <title>DentaCare Admin | {{ $title ?? 'Admin Panel' }}</title>
-
-    <!-- Google Fonts para tugma sa DentaCare branding -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-
-    <style>
-        /* Sinisigurong kasama ang padding at border sa total width/height */
-        *, *::before, *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        html {
-            scroll-behavior: smooth;
-        }
-
-        body {
-            min-height: 100vh;
-            font-family: 'DM Sans', sans-serif;
-            background: #FCFAF4;
-            color: #24352D;
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* Top Navigation Bar para sa Admin lang */
-        .admin-nav {
-            background: #17382B;
-            color: #FFFFFF;
-            border-bottom: 2px solid #F7C447;
-            position: sticky;
-            top: 0;
-            z-index: 20;
-        }
-
-        .admin-nav-inner {
-            max-width: 1160px;
-            margin: 0 auto;
-            padding: 14px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-
-        .admin-brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: #FFFFFF;
-        }
-
-        .admin-brand-title {
-            font-family: 'Playfair Display', serif;
-            font-size: 20px;
-            font-weight: 700;
-        }
-
-        .admin-brand-title span {
-            color: #F7C447;
-        }
-
-        .admin-badge {
-            font-size: 11px;
-            font-weight: 700;
-            background: rgba(247, 196, 71, 0.18);
-            color: #F7C447;
-            border: 1px solid rgba(247, 196, 71, 0.45);
-            padding: 3px 9px;
-            border-radius: 999px;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-        }
-
-        .admin-links {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        /* Default state ng navigation links: walang permanenteng highlight */
-        .admin-link {
-            color: #EAF1EC;
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 7px 12px;
-            border-radius: 9px;
-            background: transparent;
-            transition: background 0.2s ease, color 0.2s ease;
-        }
-
-        .admin-link:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #F7C447;
-        }
-
-        /* Active highlight state: lalabas lang sa tab na kasalukuyang aktibo */
-        .admin-link.active {
-            background: rgba(255, 255, 255, 0.14);
-            color: #F7C447;
-        }
-
-        /* Wrapper para sa Admin Profile Dropdown sa upper right */
-        .admin-dropdown {
-            position: relative;
-        }
-
-        /* Clickable profile trigger button sa header */
-        .admin-nav-profile {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            padding: 4px 11px 4px 5px;
-            border-radius: 999px;
-            color: #FFFFFF;
-            font-family: 'DM Sans', sans-serif;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s ease, border-color 0.2s ease;
-        }
-
-        .admin-nav-profile:hover {
-            background: rgba(255, 255, 255, 0.15);
-            border-color: rgba(247, 196, 71, 0.5);
-        }
-
-        .admin-nav-avatar {
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            object-fit: cover;
-            background: #F7C447;
-            color: #17291F;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 700;
-            flex-shrink: 0;
-        }
-
-        .dropdown-caret {
-            font-size: 10px;
-            opacity: 0.85;
-            margin-left: 2px;
-        }
-
-        /* Dropdown menu na nakatago by default at lalabas kapag na-click ang profile badge */
-        .admin-dropdown-menu {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: calc(100% + 8px);
-            min-width: 195px;
-            background: #FFFFFF;
-            color: #24352D;
-            border: 1px solid #E7E9E1;
-            border-radius: 12px;
-            box-shadow: 0 12px 28px rgba(23, 56, 43, 0.18);
-            padding: 6px;
-            z-index: 40;
-        }
-
-        .admin-dropdown.open .admin-dropdown-menu {
-            display: block;
-        }
-
-        .admin-dropdown-header {
-            padding: 8px 10px;
-            border-bottom: 1px solid #F1F3EE;
-            margin-bottom: 4px;
-        }
-
-        .admin-dropdown-header strong {
-            display: block;
-            font-size: 12px;
-            color: #17382B;
-        }
-
-        .admin-dropdown-header span {
-            display: block;
-            font-size: 11px;
-            color: #77847C;
-            word-break: break-all;
-        }
-
-        .dropdown-item {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: transparent;
-            border: none;
-            text-align: left;
-            text-decoration: none;
-            color: #24352D;
-            font-family: 'DM Sans', sans-serif;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 9px 10px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.15s ease;
-        }
-
-        .dropdown-item:hover,
-        .dropdown-item.active-item {
-            background: #FCFAF4;
-            color: #17382B;
-        }
-
-        .dropdown-item.logout-item {
-            color: #B83E3E;
-            margin-top: 2px;
-            border-top: 1px solid #F1F3EE;
-            border-radius: 0 0 8px 8px;
-            padding-top: 10px;
-        }
-
-        .dropdown-item.logout-item:hover {
-            background: #FFF4F2;
-        }
-
-        .admin-main {
-            flex: 1;
-            width: 100%;
-        }
-    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DentaCare — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
-
+<body style="margin: 0; font-family: 'Poppins', sans-serif; background: #F6F5EE; color: #17382B;">
     @php
-        // Kinukuha ang details ng kasalukuyang naka-login na admin
-        $adminUser = auth()->user();
-        $adminName = $adminUser->name ?? 'Admin';
-        $adminEmail = $adminUser->email ?? '';
-        $adminInitial = strtoupper(mb_substr(trim($adminName), 0, 1));
+        $headerUser = auth()->user();
+        $headerName =$headerUser->name ?? 'robert';
+        $headerInitial = strtoupper(mb_substr(trim($headerName), 0, 1));
     @endphp
 
-    <!-- ADMIN HEADER: Ang active highlight ay lilipat base sa kasalukuyang active page/section -->
-    <nav class="admin-nav" aria-label="Admin Navigation">
-        <div class="admin-nav-inner">
-            <a href="{{ route('admin.dashboard') }}" class="admin-brand">
-                <span class="admin-brand-title">Denta<span>Care</span></span>
-                <span class="admin-badge">Admin</span>
+    <header style="background: #17382B; color: #FFFFFF; padding: 12px 28px; border-bottom: 1px solid rgba(247, 196, 71, 0.25);">
+        <div style="max-width: 1240px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;">
+            <a href="{{ route('admin.dashboard') }}"
+               style="display: inline-flex; align-items: center; gap: 10px; text-decoration: none;">
+                <span style="font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #F7C447;">
+                    DentaCare
+                </span>
+                <span style="background: #244C3B; color: #E5E7EB; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; padding: 3px 9px; border-radius: 999px; text-transform: uppercase;">
+                    ADMIN
+                </span>
             </a>
 
-            <div class="admin-links">
-                <!-- Pangunahing Admin Panel view: magha-highlight lang kapag nasa Admin Panel view (at wala sa #booked-appointments) -->
-                <a href="{{ route('admin.dashboard') }}"
-                   id="navAdminPanel"
-                   class="admin-link">
-                    Admin Panel
-                </a>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button"
+                        data-admin-target="dc-sec-overview"
+                        data-nav-tab
+                        style="background: transparent; color: rgba(255, 255, 255, 0.92); border: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer;">
+                    Overview
+                </button>
 
-                <!-- Appointments link: magha-highlight lang kapag pinindot o nasa #booked-appointments section -->
-                <a href="{{ route('admin.dashboard') }}#booked-appointments"
-                   id="navAppointments"
-                   class="admin-link">
-                    Appointments
-                </a>
+                <button type="button"
+                        data-admin-target="dc-sec-add-both"
+                        data-nav-tab
+                        style="background: transparent; color: rgba(255, 255, 255, 0.92); border: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer;">
+                    Add Dentist &amp; Service
+                </button>
 
-                <!-- ADMIN PROFILE DROPDOWN: Naglalaman ng dedicated Admin Profile settings at Log Out -->
-                <div class="admin-dropdown" id="adminProfileDropdown">
+                <button type="button"
+                        data-admin-target="dc-sec-active-both"
+                        data-nav-tab
+                        style="background: transparent; color: rgba(255, 255, 255, 0.92); border: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer;">
+                    Active Roster
+                </button>
+
+                <button type="button"
+                        data-admin-target="dc-sec-archives-both"
+                        data-nav-tab
+                        style="background: transparent; color: rgba(255, 255, 255, 0.92); border: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer;">
+                    Archives
+                </button>
+
+                <div style="position: relative;" id="dcHeaderApptWrap">
                     <button type="button"
-                            class="admin-nav-profile"
-                            id="adminProfileToggle"
-                            aria-expanded="false"
-                            aria-haspopup="true">
-                        @if(!empty($adminUser->avatar))
-                            <img src="{{ asset('storage/' . $adminUser->avatar) }}" alt="{{ $adminName }}" class="admin-nav-avatar">
-                        @elseif(!empty($adminUser->profile_photo_path))
-                            <img src="{{ asset('storage/' . $adminUser->profile_photo_path) }}" alt="{{ $adminName }}" class="admin-nav-avatar">
-                        @else
-                            <span class="admin-nav-avatar">{{ $adminInitial }}</span>
-                        @endif
-                        <span>{{ $adminName }}</span>
-                        <span class="dropdown-caret" aria-hidden="true">▾</span>
+                            id="dcHeaderApptBtn"
+                            style="background: transparent; color: rgba(255, 255, 255, 0.92); border: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                        <span>Appointments</span>
+                        <span aria-hidden="true">&#9662;</span>
                     </button>
+                    <div id="dcHeaderApptMenu"
+                         style="display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; background: #FFFFFF; color: #17382B; border: 1px solid #E4E7DE; border-radius: 12px; box-shadow: 0 14px 30px rgba(23, 56, 43, 0.16); padding: 6px; z-index: 120;">
+                        <button type="button"
+                                data-admin-target="dc-sec-appt-pending"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #17382B; cursor: pointer;">
+                            Pending
+                        </button>
+                        <button type="button"
+                                data-admin-target="dc-sec-appt-cancel-req"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #17382B; cursor: pointer;">
+                            Cancellation Requests
+                        </button>
+                        <button type="button"
+                                data-admin-target="dc-sec-appt-ongoing"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #17382B; cursor: pointer;">
+                            Approved / On Going
+                        </button>
+                        <button type="button"
+                                data-admin-target="dc-sec-appt-done"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #17382B; cursor: pointer;">
+                            Done
+                        </button>
+                        <button type="button"
+                                data-admin-target="dc-sec-appt-archived"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; color: #17382B; cursor: pointer;">
+                            Archived
+                        </button>
+                    </div>
+                </div>
 
-                    <div class="admin-dropdown-menu" role="menu">
-                        <div class="admin-dropdown-header">
-                            <strong>{{ $adminName }}</strong>
-                            @if($adminEmail)
-                                <span>{{ $adminEmail }}</span>
-                            @endif
-                        </div>
-
-                        <!-- Link papunta sa hiwalay na Admin Profile settings (`/admin/profile`) -->
-                        <a href="{{ route('admin.profile.edit') }}"
-                           class="dropdown-item {{ request()->routeIs('admin.profile.*') ? 'active-item' : '' }}"
-                           role="menuitem">
-                            <span>Profile</span>
-                        </a>
-
-                        <!-- Log Out action sa loob ng dropdown -->
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="dropdown-item logout-item" role="menuitem">
-                                <span>Log Out</span>
-                            </button>
-                        </form>
+                <div style="position: relative; margin-left: 4px;" id="dcHeaderProfileWrap">
+                    <button type="button"
+                            id="dcHeaderProfileBtn"
+                            style="background: #244C3B; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.14); padding: 5px 12px 5px 6px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+                        <span style="width: 26px; height: 26px; border-radius: 50%; background: #F7C447; color: #17291F; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;">
+                            {{ $headerInitial }}
+                        </span>
+                        <span>{{ $headerName }}</span>
+                        <span aria-hidden="true">&#9662;</span>
+                    </button>
+                    <div id="dcHeaderProfileMenu"
+                         style="display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 190px; background: #FFFFFF; color: #17382B; border: 1px solid #E4E7DE; border-radius: 12px; box-shadow: 0 14px 30px rgba(23, 56, 43, 0.16); padding: 6px; z-index: 120;">
+                        <button type="button"
+                                data-admin-target="dc-sec-profile"
+                                style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #17382B; cursor: pointer;">
+                            Profile Settings
+                        </button>
+                        @if(\Illuminate\Support\Facades\Route::has('logout'))
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit"
+                                        style="width: 100%; text-align: left; background: transparent; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #B83E3E; cursor: pointer;">
+                                    Log Out
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <!-- Dito papasok ang nilalaman ng `admin/dashboard.blade.php` o `admin/profile.blade.php` -->
-    <main class="admin-main">
+    <main>
         @yield('content')
     </main>
 
     <script>
-        (function () {
-            // 1. Admin Profile Dropdown toggle
-            const dropdown = document.getElementById('adminProfileDropdown');
-            const toggle = document.getElementById('adminProfileToggle');
+        document.addEventListener('DOMContentLoaded', function () {
+            const apptBtn = document.getElementById('dcHeaderApptBtn');
+            const apptMenu = document.getElementById('dcHeaderApptMenu');
+            const profBtn = document.getElementById('dcHeaderProfileBtn');
+            const profMenu = document.getElementById('dcHeaderProfileMenu');
 
-            if (dropdown && toggle) {
-                toggle.addEventListener('click', function (e) {
+            if (apptBtn && apptMenu) {
+                apptBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
-                    const isOpen = dropdown.classList.toggle('open');
-                    toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-                });
-
-                document.addEventListener('click', function (e) {
-                    if (!dropdown.contains(e.target)) {
-                        dropdown.classList.remove('open');
-                        toggle.setAttribute('aria-expanded', 'false');
-                    }
+                    apptMenu.style.display = apptMenu.style.display === 'block' ? 'none' : 'block';
+                    if (profMenu) profMenu.style.display = 'none';
                 });
             }
 
-            // 2. Dynamic Active Highlight para sa Admin Panel at Appointments
-            const navAdminPanel = document.getElementById('navAdminPanel');
-            const navAppointments = document.getElementById('navAppointments');
-            const isAdminDashboardRoute = {{ request()->routeIs('admin.dashboard') ? 'true' : 'false' }};
+            if (profBtn && profMenu) {
+                profBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    profMenu.style.display = profMenu.style.display === 'block' ? 'none' : 'block';
+                    if (apptMenu) apptMenu.style.display = 'none';
+                });
+            }
 
-            function updateActiveNav() {
-                if (!navAdminPanel || !navAppointments) return;
+            document.addEventListener('click', function (e) {
+                if (apptMenu && !apptMenu.contains(e.target) && e.target !== apptBtn) {
+                    apptMenu.style.display = 'none';
+                }
+                if (profMenu && !profMenu.contains(e.target) && e.target !== profBtn) {
+                    profMenu.style.display = 'none';
+                }
+            });
 
-                // Alisin muna ang highlight sa parehong link
-                navAdminPanel.classList.remove('active');
-                navAppointments.classList.remove('active');
+            const triggers = document.querySelectorAll('[data-admin-target]');
+            const sections = document.querySelectorAll('.dc-admin-section');
+            const navTabs = document.querySelectorAll('[data-nav-tab]');
 
-                if (!isAdminDashboardRoute) {
-                    return;
+            function activateSection(targetId) {
+                if (!targetId || !sections.length) return false;
+
+                let found = false;
+                sections.forEach(function (sec) {
+                    const match = sec.id === targetId;
+                    sec.classList.toggle('is-active', match);
+                    sec.style.display = match ? 'block' : 'none';
+                    if (match) found = true;
+                });
+
+                navTabs.forEach(function (tab) {
+                    const isCurrent = tab.getAttribute('data-admin-target') === targetId;
+                    tab.style.background = isCurrent ? '#F7C447' : 'transparent';
+                    tab.style.color = isCurrent ? '#17291F' : 'rgba(255, 255, 255, 0.92)';
+                    tab.style.fontWeight = isCurrent ? '700' : '500';
+                });
+
+                if (apptBtn) {
+                    const isApptSec = targetId.indexOf('dc-sec-appt-') === 0;
+                    apptBtn.style.background = isApptSec ? '#F7C447' : 'transparent';
+                    apptBtn.style.color = isApptSec ? '#17291F' : 'rgba(255, 255, 255, 0.92)';
+                    apptBtn.style.fontWeight = isApptSec ? '700' : '500';
                 }
 
-                // Kapag nasa #booked-appointments ang URL hash, ang Appointments ang naka-highlight
-                if (window.location.hash === '#booked-appointments') {
-                    navAppointments.classList.add('active');
-                } else {
-                    // Kapag nasa main Admin Panel page, ang Admin Panel lang ang naka-highlight
-                    navAdminPanel.classList.add('active');
+                if (found && apptMenu) apptMenu.style.display = 'none';
+                if (found && profMenu) profMenu.style.display = 'none';
+
+                return found;
+            }
+
+            triggers.forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    const targetId = this.getAttribute('data-admin-target');
+                    if (activateSection(targetId)) {
+                        e.preventDefault();
+                    }
+                });
+            });
+
+            if (sections.length) {
+                const activeSec = document.querySelector('.dc-admin-section.is-active') || document.getElementById('dc-sec-overview') || sections[0];
+                if (activeSec && activeSec.id) {
+                    activateSection(activeSec.id);
                 }
             }
-
-            // I-update agad pagka-load at tuwing magbabago ang hash o pinindot ang links
-            updateActiveNav();
-            window.addEventListener('hashchange', updateActiveNav);
-
-            if (navAdminPanel) {
-                navAdminPanel.addEventListener('click', function () {
-                    if (window.location.hash === '#booked-appointments') {
-                        history.replaceState(null, '', window.location.pathname);
-                    }
-                    updateActiveNav();
-                });
-            }
-
-            if (navAppointments) {
-                navAppointments.addEventListener('click', function () {
-                    navAdminPanel.classList.remove('active');
-                    navAppointments.classList.add('active');
-                });
-            }
-        })();
+        });
     </script>
-
 </body>
 </html>

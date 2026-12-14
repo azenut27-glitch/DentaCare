@@ -46,6 +46,8 @@
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
             transition: transform 0.25s ease, box-shadow 0.25s ease;
             min-width: 0;
+            display: flex;
+            flex-direction: column;
         }
 
         .content-card:hover {
@@ -53,29 +55,57 @@
             box-shadow: 0 8px 20px rgba(36, 76, 59, 0.12);
         }
 
-        /* Gold dentist names using Playfair Display */
+        /* Gold dentist names (includes credentials) using Playfair Display */
         .content-card h2 {
             font-family: 'Playfair Display', serif;
             color: #F7C447;
             font-size: 21px;
             font-weight: 700;
             line-height: 1.5;
-            margin: 0 0 16px;
+            margin: 0 0 12px;
             overflow-wrap: anywhere;
         }
 
-        /* Dentist specialty labels */
-        .content-card span {
+        /* Dentist specialized title badge */
+        .dc-specialty-badge {
             font-family: 'Poppins', sans-serif;
             font-size: 12px;
             font-weight: 600;
             color: #15803d;
             display: inline-block;
+            align-self: flex-start;
             margin-bottom: 16px;
             padding: 7px 12px;
             background: #f0fdf4;
             border: 1px solid #dcfce7;
             border-radius: 6px;
+        }
+
+        .dc-dentist-meta {
+            font-family: 'Poppins', sans-serif;
+            font-size: 13px;
+            line-height: 1.7;
+            color: #17382B;
+            margin-bottom: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .dc-slot-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .dc-slot-pill {
+            font-family: 'Poppins', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            color: #17382B;
+            background: #FFF9E9;
+            border: 1px solid #F7C447;
+            padding: 3px 10px;
+            border-radius: 999px;
         }
 
         /* Dentist descriptions */
@@ -85,6 +115,7 @@
             font-size: 14px;
             line-height: 1.9;
             margin: 0;
+            overflow-wrap: anywhere;
         }
 
         @media (max-width: 600px) {
@@ -107,11 +138,72 @@
         }
     </style>
 
+    @php
+        $clientServicesList = $services ?? ($activeServices ?? collect());
+    @endphp
+
     <div class="card-grid">
         @forelse ($dentists ?? collect() as $dentist)
+            @php
+                $coveredIds = method_exists($dentist, 'coveredServiceIds')
+                    ? $dentist->coveredServiceIds()
+                    : (
+                        method_exists($dentist, 'services') && $dentist->relationLoaded('services') && $dentist->services->isNotEmpty()
+                            ? $dentist->services->pluck('id')->map(fn ($id) => (int) $id)->unique()->values()->all()
+                            : collect($dentist->allowed_service_ids ?? [])
+                                ->when(!empty($dentist->service_id), fn ($c) => $c->push((int) $dentist->service_id))
+                                ->map(fn ($id) => (int) $id)
+                                ->filter(fn ($id) => $id > 0)
+                                ->unique()
+                                ->values()
+                                ->all()
+                    );
+
+                $coveredServiceNames = $clientServicesList
+                    ->whereIn('id', $coveredIds)
+                    ->pluck('name')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if (empty($coveredServiceNames) && method_exists($dentist, 'services') && $dentist->relationLoaded('services')) {
+                    $coveredServiceNames = $dentist->services->pluck('name')->filter()->unique()->values()->all();
+                }
+
+                $dutySlots = collect(preg_split('/\s*\|\s*|\r\n|\r|\n/', (string) ($dentist->available_time ?? '')))
+                    ->map(fn ($slot) => trim((string) $slot))
+                    ->filter(fn ($slot) => $slot !== '')
+                    ->values()
+                    ->all();
+            @endphp
+
             <div class="content-card">
                 <h2>{{ $dentist->name }}</h2>
-                <span>{{ !empty($dentist->specialization) ? $dentist->specialization : 'Dentist' }}</span>
+                <span class="dc-specialty-badge">{{ !empty($dentist->specialization) ? $dentist->specialization : 'General Dentist' }}</span>
+
+                <div class="dc-dentist-meta">
+                    <strong>Services:</strong>
+                    @if(!empty($coveredServiceNames))
+                        <span>{{ implode(', ', $coveredServiceNames) }}</span>
+                    @else
+                        <span style="color: #68736c;">General Dental Services</span>
+                    @endif
+                </div>
+
+                <div class="dc-dentist-meta">
+                    <strong>Duty Schedule:</strong>
+                    <span>{{ !empty($dentist->available_days) ? $dentist->available_days : 'By appointment' }}</span>
+
+                    @if(!empty($dutySlots))
+                        <div class="dc-slot-pills">
+                            @foreach($dutySlots as $slot)
+                                <span class="dc-slot-pill">{{ $slot }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
                 <p>
                     {{ !empty($dentist->description) ? $dentist->description : (!empty($dentist->bio) ? $dentist->bio : 'Provides dental care to support patients\' oral health and healthy smiles.') }}
                 </p>
@@ -119,7 +211,7 @@
         @empty
             <div class="content-card">
                 <h2>No Dentists Yet</h2>
-                <span>Admin Sync</span>
+                <span class="dc-specialty-badge">Admin Sync</span>
                 <p>No dentists have been added in the Admin panel yet.</p>
             </div>
         @endforelse

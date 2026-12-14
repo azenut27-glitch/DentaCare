@@ -2,40 +2,75 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Dentist extends Model
 {
-    /**
-     * Tinutukoy kung aling mga column sa `dentists` table ang puwedeng i-save
-     * kapag nag-add o nag-update ng dentist/doctor ang admin.
-     */
+    use HasFactory;
+
     protected $fillable = [
-        'name',           // Pangalan ng dentist o doctor
-        'specialization', // Espesyalisasyon o recommended focus (hal. Orthodontist, General Dentist)
-        'service_id',     // Opsyonal na primary/recommended service ID kung may column sa dentists table
-        'is_active',      // Active status para sa sync at archive/restore
+        'name',
+        'specialization',
+        'service_id',
+        'allowed_service_ids',
+        'available_days',
+        'available_time',
+        'is_active',
     ];
 
     protected $casts = [
+        'allowed_service_ids' => 'array',
         'is_active' => 'boolean',
     ];
 
     /**
-     * Primary / recommended service ng dentist (kung may `service_id` column).
+     * Primary specialized service ng dentist (kung may naka-set na service_id).
      */
-    public function service(): BelongsTo
+    public function primaryService()
     {
         return $this->belongsTo(Service::class, 'service_id');
     }
 
     /**
-     * Iba pang services na kaya ring gawin ng dentist (kung may `dentist_service` pivot table).
+     * Ibinabalik ang lahat ng unique service IDs na covered ng dentist
+     * (pinagsama ang primary service_id at ang allowed_service_ids JSON array).
+     *
+     * @return array<int, int>
      */
-    public function services(): BelongsToMany
+    public function coveredServiceIds(): array
     {
-        return $this->belongsToMany(Service::class, 'dentist_service');
+        $ids = is_array($this->allowed_service_ids) ? $this->allowed_service_ids : [];
+
+        if (!empty($this->service_id)) {
+            $ids[] = (int) $this->service_id;
+        }
+
+        return collect($ids)
+            ->filter(fn ($id) => $id !== null && $id !== '')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Chine-check kung covered ng dentist ang isang partikular na Service ID.
+     */
+    public function coversService(int $serviceId): bool
+    {
+        return in_array($serviceId, $this->coveredServiceIds(), true);
+    }
+
+    /**
+     * Scope para kunin lang ang active dentists na naka-assign sa isang service ID.
+     */
+    public function scopeForService($query, int $serviceId)
+    {
+        return $query->where('is_active', true)->where(function ($q) use ($serviceId) {
+            $q->where('service_id', $serviceId)
+              ->orWhereJsonContains('allowed_service_ids', $serviceId)
+              ->orWhereJsonContains('allowed_service_ids', (string) $serviceId);
+        });
     }
 }
