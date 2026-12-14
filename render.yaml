@@ -1,0 +1,58 @@
+# ---------------------------------------------------------------------------
+# Render blueprint for DentaCare.
+#
+# This deploys the app with a local SQLite database inside the web service.
+#
+# How to use it:
+#   1. Commit this file to the repo.
+#   2. In Render: New -> Blueprint, select this repo, and apply. For an
+#      existing service, also remove old DB_* / DATABASE_URL values there.
+#   3. When prompted, paste the output of `php artisan key:generate --show`
+#      for APP_KEY (Render cannot mint a Laravel-compatible key by itself).
+#
+# SQLite is stored in the container filesystem and is not durable on Render's
+# free web service. Use a persistent disk if deployed data must survive restarts.
+# ---------------------------------------------------------------------------
+
+services:
+  - type: web
+    name: dentacare
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: "Dental Care"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        value: https://dentacare-hlhk.onrender.com
+      - key: APP_KEY
+        sync: false
+
+      # Show logs in Render's Logs tab instead of a file inside the container.
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+
+      # Use an embedded SQLite database; no external database service needed.
+      - key: DB_CONNECTION
+        value: sqlite
+      - key: DB_DATABASE
+        value: /var/www/html/database/database.sqlite
+
+      - key: SESSION_DRIVER
+        value: file
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: FILESYSTEM_DISK
+        value: local

@@ -7,6 +7,31 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## DentaCare deployment (Render)
+
+The app is deployed from `Dockerfile`; `docker/start.sh` runs migrations and
+caches config on every boot.
+
+### Database
+
+The Render container uses a local SQLite file and does not provision or
+connect to a cloud database. Its startup script forces SQLite, file-backed
+sessions/cache, and synchronous queues, so old MySQL/Postgres environment
+variables on an existing Render service will not be used.
+
+The Render free web service filesystem is ephemeral. SQLite data can be lost
+when Render replaces or restarts the instance, so this setup is suitable for
+testing but not durable production records. Use a persistent disk for the
+SQLite file if data must survive those events.
+
+To keep the Render Dashboard tidy, remove obsolete `DB_*`, `DB_URL`, and
+`DATABASE_URL` values from the service environment. The container ignores
+them regardless, preventing the MySQL connection-refused error.
+
+See `.env.production.example` for the production environment reference and
+`render.yaml` for the blueprint. Local development values live in `.env`
+(never committed) with `.env.example` as the template.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

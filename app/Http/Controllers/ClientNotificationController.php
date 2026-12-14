@@ -37,7 +37,7 @@ class ClientNotificationController extends Controller
 
         $client = $request->user();
         $admins = User::query()
-            ->whereRaw('LOWER(TRIM(COALESCE(role, ""))) = ?', ['admin'])
+            ->whereRaw("LOWER(TRIM(COALESCE(role, ''))) = ?", ['admin'])
             ->get();
 
         $adminEmail = $admins->pluck('email')->filter()->first()

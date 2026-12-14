@@ -15,11 +15,18 @@ mkdir -p \
     storage/logs \
     bootstrap/cache
 
+# This deployment uses only the SQLite database bundled with the web service.
+# Ignore old Render database variables so they cannot select a remote driver.
+unset DB_URL DATABASE_URL
+export DB_CONNECTION=sqlite
+export DB_DATABASE=/var/www/html/database/database.sqlite
+export SESSION_DRIVER=file
+export CACHE_STORE=file
+export QUEUE_CONNECTION=sync
+
 # Fall back to a file-based SQLite database if one is configured but missing.
-if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
-    DB_FILE="${DB_DATABASE:-/var/www/html/database/database.sqlite}"
-    [ -f "$DB_FILE" ] || touch "$DB_FILE"
-fi
+DB_FILE="${DB_DATABASE:-/var/www/html/database/database.sqlite}"
+[ -f "$DB_FILE" ] || touch "$DB_FILE"
 
 # APP_KEY should be set in the Render dashboard. If it is missing, generate one
 # so the app can still boot (sessions are invalidated on each restart).

@@ -3,6 +3,38 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+/*
+|--------------------------------------------------------------------------
+| Resolve the default connection from DATABASE_URL
+|--------------------------------------------------------------------------
+|
+| Render (and most PaaS providers) expose the database as a single URL, e.g.
+| postgresql://user:pass@host:5432/db or mysql://user:pass@host:3306/db.
+| When that URL is present its scheme is authoritative, so a stale
+| DB_CONNECTION value (for example the local "mysql") cannot point the app at
+| 127.0.0.1. Explicit DB_CONNECTION still wins when no URL is configured.
+|
+*/
+
+$databaseUrl = env('DB_URL', env('DATABASE_URL'));
+
+$defaultConnection = env('DB_CONNECTION', 'sqlite');
+
+if (is_string($databaseUrl) && $databaseUrl !== '') {
+    $driver = match (strtolower((string) parse_url($databaseUrl, PHP_URL_SCHEME))) {
+        'postgres', 'postgresql' => 'pgsql',
+        'mysql' => 'mysql',
+        'mariadb' => 'mariadb',
+        'sqlite' => 'sqlite',
+        'sqlsrv', 'mssql' => 'sqlsrv',
+        default => null,
+    };
+
+    if ($driver !== null) {
+        $defaultConnection = $driver;
+    }
+}
+
 return [
 
     /*
@@ -17,7 +49,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => $defaultConnection,
 
     /*
     |--------------------------------------------------------------------------
