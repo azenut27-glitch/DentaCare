@@ -21,8 +21,6 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     [ -f "$DB_FILE" ] || touch "$DB_FILE"
 fi
 
-chown -R www-data:www-data storage bootstrap/cache database 2>/dev/null || true
-
 # APP_KEY should be set in the Render dashboard. If it is missing, generate one
 # so the app can still boot (sessions are invalidated on each restart).
 if [ -z "${APP_KEY:-}" ]; then
@@ -50,5 +48,10 @@ php artisan migrate --force --no-interaction \
 php artisan config:cache
 php artisan view:cache
 php artisan storage:link 2>/dev/null || true
+
+# The artisan commands above run as root, so re-own the writable directories
+# after them. Otherwise www-data (Apache) cannot append to files like
+# storage/logs/laravel.log that root just created.
+chown -R www-data:www-data storage bootstrap/cache database
 
 exec apache2-foreground
