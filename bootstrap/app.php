@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     // Nagko-configure ng middleware settings at mga custom route middleware aliases
     ->withMiddleware(function (Middleware $middleware): void {
+        // Pinagkakatiwalaan ang reverse proxy (Render) para tama ang HTTPS URL generation
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             // Gumagawa ng shortcut name na 'admin' na tumutukoy sa IsAdmin middleware
             'admin' => IsAdmin::class,

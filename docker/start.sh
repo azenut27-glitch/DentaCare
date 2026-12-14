@@ -1,0 +1,51 @@
+#!/bin/sh
+set -e
+
+# Render (and most PaaS providers) inject a PORT variable. Apache listens on
+# port 80 by default, so rewrite its config to listen on $PORT instead.
+PORT="${PORT:-80}"
+sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf
+sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+
+mkdir -p \
+    storage/app/public \
+    storage/framework/cache/data \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    bootstrap/cache
+
+# Fall back to a file-based SQLite database if one is configured but missing.
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+    DB_FILE="${DB_DATABASE:-/var/www/html/database/database.sqlite}"
+    [ -f "$DB_FILE" ] || touch "$DB_FILE"
+fi
+
+chown -R www-data:www-data storage bootstrap/cache database 2>/dev/null || true
+
+# APP_KEY should be set in the Render dashboard. If it is missing, generate one
+# so the app can still boot (sessions are invalidated on each restart).
+if [ -z "${APP_KEY:-}" ]; then
+    echo "WARNING: APP_KEY is not set. Set it in your host's environment variables."
+    echo "         Generate one with: php artisan key:generate --show"
+    mkdir -p storage/app
+    if [ -f storage/app/app.key ]; then
+        APP_KEY="$(cat storage/app/app.key)"
+    else
+        APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        printf '%s' "$APP_KEY" > storage/app/app.key
+    fi
+    export APP_KEY
+fi
+
+# Run migrations on every boot; this is a no-op when the schema is up to date.
+php artisan migrate --force --no-interaction \
+    || echo "WARNING: Migration failed. Check the DB_* environment variables."
+
+# Cache config/views for faster responses. Route caching is skipped because the
+# app registers Closure-based routes, which Laravel cannot cache.
+php artisan config:cache
+php artisan view:cache
+php artisan storage:link 2>/dev/null || true
+
+exec apache2-foreground

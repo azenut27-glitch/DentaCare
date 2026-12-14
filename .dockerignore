@@ -1,0 +1,43 @@
+.git
+.gitignore
+.github
+.gitattributes
+.editorconfig
+.vscode
+.idea
+
+# Dependencies are installed inside the image
+node_modules
+vendor
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+/auth.json
+storage/*.key
+
+# Local build output / caches
+public/build
+public/hot
+public/storage
+bootstrap/cache/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+storage/pail
+
+# Local databases
+database/*.sqlite
+database/*.sqlite-journal
+database/*.sqlite-wal
+database/*.sqlite-shm
+
+# Not needed at runtime
+tests
+phpunit.xml
+README.md
+*.log
+.DS_Store
+Thumbs.db
